@@ -1,10 +1,22 @@
+import logging
+logger = logging.getLogger(__name__)
+logger.info("Diarization module loaded")
+
+logger.info("Importing numpy")
 import numpy as np
+logger.info("Importing pandas")
 import pandas as pd
+logger.info("Importing pyannote.audio")
 from pyannote.audio import Pipeline
+
+logger.info("Importing typing")
 from typing import Optional, Union
+logger.info("Importing torch")
 import torch
 
+logger.info("Importing whisperx.audio")
 from whisperx.audio import load_audio, SAMPLE_RATE
+logger.info("Importing whisperx.types")
 from whisperx.types import TranscriptionResult, AlignedTranscriptionResult
 
 
@@ -18,7 +30,8 @@ class DiarizationPipeline:
         if isinstance(device, str):
             device = torch.device(device)
         model_config = model_name or "pyannote/speaker-diarization-3.1"
-        self.model = Pipeline.from_pretrained(model_config, use_auth_token=use_auth_token).to(device)
+        # self.model = Pipeline.from_pretrained(model_config, use_auth_token=use_auth_token).to(device)
+        self.model = Pipeline.from_pretrained(model_config).to(device)
 
     def __call__(
         self,
@@ -68,12 +81,12 @@ class DiarizationPipeline:
             )
             embeddings = None
 
-        diarize_df = pd.DataFrame(diarization.itertracks(yield_label=True), columns=['segment', 'label', 'speaker'])
+        diarize_df = pd.DataFrame(diarization.speaker_diarization.itertracks(yield_label=True), columns=['segment', 'label', 'speaker'])
         diarize_df['start'] = diarize_df['segment'].apply(lambda x: x.start)
         diarize_df['end'] = diarize_df['segment'].apply(lambda x: x.end)
 
         if return_embeddings and embeddings is not None:
-            speaker_embeddings = {speaker: embeddings[s].tolist() for s, speaker in enumerate(diarization.labels())}
+            speaker_embeddings = {speaker: embeddings[s].tolist() for s, speaker in enumerate(diarization.speaker_diarization.labels())}
             return diarize_df, speaker_embeddings
         
         # For backwards compatibility
